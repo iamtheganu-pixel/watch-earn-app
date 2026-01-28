@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Watch & Earn App</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#0f172a;
+  color:white;
+}
+.box{
+  max-width:400px;
+  margin:40px auto;
+  background:#1e293b;
+  padding:20px;
+  border-radius:16px;
+}
+h2{text-align:center}
+input,button{
+  width:100%;
+  padding:12px;
+  margin:8px 0;
+  border:none;
+  border-radius:10px;
+  font-size:15px;
+}
+input{background:#f8fafc;color:black}
+button{background:#22c55e;color:black;font-weight:bold}
+.logout{background:#ef4444;color:white}
+video{
+  width:100%;
+  border-radius:12px;
+  margin-top:10px;
+}
+.hide{display:none}
+</style>
+</head>
+
+<body>
+
+<!-- 🔐 LOGIN / REGISTER -->
+<div id="authBox" class="box">
+  <h2>Login / Register</h2>
+  <input type="email" id="email" placeholder="Email">
+  <input type="password" id="password" placeholder="Password (min 6 chars)">
+  <button onclick="register()">Register</button>
+  <button onclick="login()">Login</button>
+</div>
+
+<!-- 📊 DASHBOARD -->
+<div id="dashboard" class="box hide">
+  <h2>🎥 Watch & Earn</h2>
+  <p><b>User:</b> <span id="userEmail"></span></p>
+  <h3>Points: <span id="points">0</span></h3>
+
+  <video id="video" controls controlsList="nodownload noplaybackrate">
+    <source src="https://www.w3schools.com/html/mov_bbb.mp4" type="video/mp4">
+  </video>
+
+  <button id="claimBtn" disabled>Watch full video</button>
+  <button class="logout" onclick="logout()">Logout</button>
+</div>
+
+<script>
+/* 🔥 FIREBASE CONFIG (YOUR PROJECT) */
+const firebaseConfig = {
+  apiKey: "AIzaSyCVL5NZyLu7szMKrkPzd_STtg_QcePYwQ8",
+  authDomain: "vonder-ecf7b.firebaseapp.com",
+  databaseURL: "https://vonder-ecf7b-default-rtdb.firebaseio.com",
+  projectId: "vonder-ecf7b",
+  storageBucket: "vonder-ecf7b.appspot.com",
+  messagingSenderId: "518005798290",
+  appId: "1:518005798290:web:c0449b66d8abe604723d4b"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+/* 🔐 REGISTER (NO EMAIL VERIFICATION) */
+function register(){
+  if(email.value==="" || password.value===""){
+    alert("Email aur password dalo");
+    return;
+  }
+  auth.createUserWithEmailAndPassword(email.value, password.value)
+  .catch(err => alert(err.message));
+}
+
+/* 🔑 LOGIN */
+function login(){
+  auth.signInWithEmailAndPassword(email.value, password.value)
+  .catch(err => alert(err.message));
+}
+
+/* 🚪 LOGOUT */
+function logout(){
+  auth.signOut();
+}
+
+/* 👤 AUTH STATE CHANGE */
+auth.onAuthStateChanged(user=>{
+  if(user){
+    authBox.classList.add("hide");
+    dashboard.classList.remove("hide");
+    userEmail.innerText = user.email;
+    loadPoints(user.uid);
+  }else{
+    authBox.classList.remove("hide");
+    dashboard.classList.add("hide");
+  }
+});
+
+/* 📊 LOAD USER POINTS */
+function loadPoints(uid){
+  db.ref("users/"+uid+"/points").on("value", snap=>{
+    points.innerText = snap.val() || 0;
+  });
+}
+
+/* 🎥 VIDEO WATCH LOGIC */
+let video = document.getElementById("video");
+let btn = document.getElementById("claimBtn");
+
+/* ❌ SEEK BLOCK */
+video.addEventListener("seeking", ()=>{
+  if(!video.ended) video.currentTime = 0;
+});
+
+/* ✅ VIDEO COMPLETE */
+video.addEventListener("ended", ()=>{
+  btn.disabled = false;
+  btn.innerText = "Claim 10 Points";
+});
+
+/* 💰 ADD POINTS (ONLY ONCE) */
+btn.onclick = ()=>{
+  let user = auth.currentUser;
+  if(!user) return;
+
+  let ref = db.ref("users/"+user.uid);
+  ref.once("value").then(snap=>{
+    let data = snap.val() || {};
+    if(data.video1){
+      alert("Is video ke points already mil chuke hain");
+      return;
+    }
+
+    ref.set({
+      points: (data.points || 0) + 10,
+      video1: true
+    });
+
+    btn.disabled = true;
+    btn.innerText = "Points Added ✔";
+  });
+};
+</script>
+
+</body>
+</html>
